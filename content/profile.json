@@ -1,0 +1,60 @@
+{
+  "name": {"en": "Your Name", "zh": "你的姓名"},
+  "initials": "YN",
+  "role": {"en": "Researcher", "zh": "研究人员"},
+  "affiliation": {"en": "Your Institution", "zh": "你的研究机构"},
+  "degree": {"en": "PhD, Your University", "zh": "你的大学博士"},
+  "email": "you@example.org",
+  "portrait": null,
+  "shareImage": null,
+  "cvPdf": null,
+  "example": true,
+  "recentNews": 2,
+  "site": "",
+  "sourceCode": "",
+  "scholarId": null,
+  "visitors": null,
+  "links": [],
+  "interests": {
+    "en": ["Machine Learning", "AI for Science", "Computer Vision"],
+    "zh": ["机器学习", "科学智能", "计算机视觉"]
+  },
+  "bio": {
+    "en": "I study how learning systems can turn incomplete observations into reliable scientific evidence. My research connects data-efficient learning with models that can be audited across datasets and instruments.",
+    "zh": "我研究如何从不完整的观测中提取可靠的科学证据，重点关注数据高效学习，以及模型在不同数据集和仪器条件下的泛化与评估。"
+  },
+  "research": [
+    {
+      "title": {"en": "Data-efficient learning", "zh": "数据高效学习"},
+      "description": {"en": "Learn transferable representations from sparse annotations and heterogeneous measurements.", "zh": "从稀疏标注和异质观测中学习可迁移表征。"}
+    },
+    {
+      "title": {"en": "Scientific machine learning", "zh": "科学机器学习"},
+      "description": {"en": "Embed physical constraints into learning systems and test which constraints improve predictions from partial observations.", "zh": "将物理约束引入学习系统，验证这些约束何时有助于从部分观测中进行预测。"}
+    },
+    {
+      "title": {"en": "Domain generalization", "zh": "域泛化"},
+      "description": {"en": "Evaluate transfer across instruments, acquisition protocols, and shifts in the availability of input modalities.", "zh": "评估模型在不同仪器、采集协议及输入模态缺失条件下的迁移能力。"}
+    },
+    {
+      "title": {"en": "Reproducible evaluation", "zh": "可复现评估"},
+      "description": {"en": "Release documented data splits, training settings, and baselines that make comparisons auditable across experiments.", "zh": "公开数据划分、训练配置与基线，支持核对不同实验之间的比较。"}
+    }
+  ],
+  "experience": [
+    {
+      "organization": {"en": "Your Institution", "zh": "你的研究机构"},
+      "role": {"en": "Researcher", "zh": "研究人员"},
+      "period": {"en": "2025 – Present", "zh": "2025 年至今"}
+    },
+    {
+      "organization": {"en": "Your University", "zh": "你的大学"},
+      "role": {"en": "Doctoral Researcher", "zh": "博士研究人员"},
+      "period": "2021 – 2025"
+    }
+  ],
+  "service": {
+    "journals": [{"en": "Example journal reviewer", "zh": "示例期刊审稿人"}],
+    "conferences": [{"en": "Example conference reviewer", "zh": "示例会议审稿人"}]
+  }
+}

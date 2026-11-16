@@ -1,0 +1,5 @@
+__pycache__/
+site/*.html
+site/scholar.json
+site/visitor-stats.json
+content/visitor-stats.json

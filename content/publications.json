@@ -1,0 +1,39 @@
+[
+  {
+    "id": "earth-observations",
+    "date": "2026-10",
+    "title": {"en": "Learning from Incomplete Earth Observations", "zh": "从不完整的地球观测中学习"},
+    "authors": ["Your Name", "Collaborator"],
+    "cofirst": ["Your Name", "Collaborator"],
+    "corresponding": ["Your Name"],
+    "venue": {"en": "Example Journal", "zh": "示例期刊"},
+    "description": {"en": "A sample publication entry showing how to summarize the observation problem, training signal, and evaluation across sensors.", "zh": "示例论文，展示如何概括观测难题、训练信号与跨传感器评估。"},
+    "keywords": {"en": ["Remote Sensing", "Incomplete Supervision"], "zh": ["遥感", "不完整监督"]},
+    "selected": true,
+    "figure": {
+      "path": "assets/demo-earth.jpg",
+      "caption": {"en": "Example illustration · NASA / Apollo 17", "zh": "示例配图 · NASA / 阿波罗 17 号"},
+      "source": "https://science.nasa.gov/resource/the-blue-marble/"
+    }
+  },
+  {
+    "id": "cross-domain",
+    "date": "2026-04",
+    "title": {"en": "Evaluation Protocols for Cross-Domain Learning", "zh": "跨域学习的评估协议"},
+    "authors": ["Collaborator", "Your Name"],
+    "venue": {"en": "Example Preprint", "zh": "示例预印本"},
+    "description": {"en": "An example preprint entry. Use a common publication list to present preprints alongside journal and conference papers.", "zh": "示例预印本，在同一个论文目录中与期刊和会议论文按时间排列。"},
+    "keywords": {"en": ["Domain Generalization", "Evaluation"], "zh": ["域泛化", "评估"]},
+    "preprint": true,
+    "selected": true
+  },
+  {
+    "id": "sparse-annotation",
+    "date": "2025-06",
+    "title": {"en": "Representation Learning with Sparse Annotations", "zh": "稀疏标注下的表征学习"},
+    "authors": ["Your Name", "Collaborator"],
+    "venue": {"en": "Example Conference", "zh": "示例会议"},
+    "description": {"en": "An older example entry to demonstrate the complete publication index and its year filter.", "zh": "较早的示例论文，用来展示完整目录和年份筛选。"},
+    "keywords": {"en": ["Representation Learning", "Sparse Labels"], "zh": ["表征学习", "稀疏标注"]}
+  }
+]

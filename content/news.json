@@ -1,0 +1,19 @@
+[
+  {
+    "date": "2026-10",
+    "title": {"en": "Earth observation study", "zh": "地球观测研究"},
+    "description": {"en": "Example update on learning from partial satellite observations.", "zh": "示例动态，展示如何介绍基于不完整卫星观测的学习方法。"},
+    "publication": "earth-observations"
+  },
+  {
+    "date": "2026-04",
+    "title": {"en": "Cross-domain evaluation", "zh": "跨域评估"},
+    "description": {"en": "Example update on evaluating transfer across instruments.", "zh": "示例动态，展示如何介绍跨仪器迁移评估。"},
+    "publication": "cross-domain"
+  },
+  {
+    "date": "2025-09",
+    "title": {"en": "Research appointment", "zh": "研究任职"},
+    "description": {"en": "Add an appointment, degree, dataset release, or award here.", "zh": "这里可以记录任职、学位、数据集发布或奖项。"}
+  }
+]
