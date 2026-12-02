@@ -61,6 +61,41 @@ if not visitor or visitor_totals.get('statsId') != visitor['statsId']:
     visitor_totals = {}
 
 
+BASE_VERSION = '20261202'
+CONFERENCE_VENUES = ('conference', 'workshop', 'symposium', 'proceedings', 'cvpr', 'iccv', 'eccv', 'neurips', 'icml', 'iclr', 'miccai', 'isbi', 'aaai', 'acl', 'emnlp')
+
+
+def bibtex_entry(paper):
+    if explicit := paper.get('bibtex'):
+        return explicit.strip()
+    key = f"ref{paper['date'][:4]}{re.sub(r'[^a-z0-9]+', '', paper['id'].lower())[:16]}"
+    authors = ' and '.join(paper['authors'])
+    title = text(paper['title'], False)
+    venue = text(paper.get('venue', ''), False)
+    url = paper.get('url') or paper.get('doiUrl') or ''
+    doi = paper.get('doi') or (url.removeprefix('https://doi.org/') if url.startswith('https://doi.org/') else '')
+    fields = [('author', authors), ('title', f'{{{title}}}')]
+    if paper.get('preprint'):
+        entry_type = 'misc'
+        if m := re.search(r'arXiv:(\d{4}\.\d+)', venue):
+            fields.extend([('eprint', m[1]), ('archivePrefix', 'arXiv')])
+        elif venue:
+            fields.append(('howpublished', venue))
+    else:
+        entry_type = paper.get('entryType') or (
+            'inproceedings' if any(tok in venue.lower() for tok in CONFERENCE_VENUES) else 'article'
+        )
+        if venue:
+            fields.append(('booktitle' if entry_type == 'inproceedings' else 'journal', venue))
+    fields.append(('year', paper['date'][:4]))
+    if doi:
+        fields.append(('doi', doi))
+    if url:
+        fields.append(('url', url))
+    body = ',\n'.join(f'  {k} = {{{v}}}' for k, v in fields)
+    return f'@{entry_type}{{{key},\n{body}\n}}'
+
+
 def header(language, kind):
     zh = language != 'en'
     label = lambda en, cn: cn if zh else en
@@ -100,8 +135,8 @@ def header(language, kind):
 <title>{escape(title)}</title><meta name="description" content="{escape(description)}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
 {related}
-<link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/publication-design.css">
-<script src="assets/site.js" defer></script></head>
+<link rel="stylesheet" href="assets/style.css?v={BASE_VERSION}"><link rel="stylesheet" href="assets/publication-design.css?v={BASE_VERSION}">
+<script src="assets/site.js?v={BASE_VERSION}" defer></script></head>
 <body id="Home"{' class="cv-document"' if kind == 'cv' else ''}>
 <a class="skip" href="#main">{label('Skip to content', '跳到正文')}</a>
 <header class="site-header"><div class="container header-inner">
@@ -112,10 +147,16 @@ def header(language, kind):
 
 
 def footer(zh):
-    source_link = ' · ' + link(source, '网站源码' if zh else 'Site source') if source else ''
-    return f'''<footer class="container footer"><p>© {datetime.now(UTC).year} {escape(text(profile['name'], zh))} · {link('#Home', '回到顶部 ↑' if zh else 'Back to top ↑')}{source_link}</p></footer>
-<dialog id="figure" aria-labelledby="fig-title"><div class="dialog-bar"><h2 id="fig-title"></h2><button type="button" data-close autofocus>{'关闭' if zh else 'Close'} ×</button></div>
-<div class="fig-scroll"><img alt=""></div><div class="dialog-meta"><p data-fig-desc></p><a data-fig-source href="#Home">{'打开原图出处' if zh else 'Open figure source'} ↗</a></div></dialog>
+    L = lambda en, cn: cn if zh else en
+    source_link = ' · ' + link(source, L('Site source', '网站源码')) if source else ''
+    return f'''<footer class="container footer"><p>© {datetime.now(UTC).year} {escape(text(profile['name'], zh))} · {link('#Home', L('Back to top ↑', '回到顶部 ↑'))}{source_link}</p></footer>
+<dialog id="figure" aria-labelledby="fig-title"><div class="dialog-bar"><h2 id="fig-title"></h2><button type="button" data-close autofocus>{L('Close', '关闭')} ×</button></div>
+<div class="fig-scroll"><img alt=""></div><div class="dialog-meta"><p data-fig-desc></p><a data-fig-source href="#Home">{L('Open figure source', '打开原图出处')} ↗</a></div></dialog>
+<dialog class="bibtex-dialog" id="bibtex-dialog" aria-labelledby="bibtex-title">
+<div class="dialog-bar"><h2 id="bibtex-title">{L('BibTeX Citation', 'BibTeX 引用格式')}</h2><button type="button" data-close autofocus>{L('Close', '关闭')} <span aria-hidden="true">×</span></button></div>
+<div class="bibtex-body"><pre data-bibtex-code></pre></div>
+<div class="dialog-meta bibtex-actions"><button type="button" class="bibtex-btn primary" data-bibtex-copy data-copied-label="{L('Copied ✓', '已复制 ✓')}">{L('Copy BibTeX', '复制 BibTeX')}</button><button type="button" class="bibtex-btn" data-bibtex-download>{L('Download .bib', '下载 .bib')}</button></div>
+</dialog>
 </body></html>'''
 
 
@@ -159,19 +200,27 @@ def widgets(zh):
     cards = []
     if summary:
         title = label('Example citation profile', '引用统计示例')
+        scholar_attrs = ''
+        stamp = ''
         if scholar:
             title = link(f'https://scholar.google.com/citations?user={scholar["profileId"]}', 'Google Scholar')
+            stamp = scholar.get('collectedAt') or scholar.get('asOf', '')
+            scholar_attrs = f' data-scholar-profile="{escape(scholar["profileId"])}" data-scholar-collected-at="{escape(stamp)}"'
         bars = summary['yearly'][-6:]
         bound = max(1, max((value for _, value in bars), default=0))
         graphic = ''.join(f'<div><span>{count}</span><div class="chart-well"><i style="height:{100 * count / bound:.1f}%"></i></div><span>{year}</span></div>'
                           for year, count in bars)
-        metrics = ''.join(f'<div><strong>{summary[key]}</strong><span>{name}</span></div>' for key, name in (
-            ('hIndex', label('h-index', 'h 指数')), ('i10Index', label('i10-index', 'i10 指数')),
-            ('indexedRecords', label('Scholar records', '收录条目')),
-        ))
-        cards.append(f'''<section class="scholar-card" aria-labelledby="sch-title">
-<div class="scholar-top"><span id="sch-title">{title}</span><time>{escape(summary.get('asOf', ''))}</time></div>
-<div class="scholar-total"><strong>{summary['citations']:,}</strong><span>{label('TOTAL CITATIONS','总被引次数')}</span></div>
+        metrics = ''.join(
+            f'<div><strong{" data-scholar-value=" + repr(key) if scholar else ""}>{summary[key]}</strong><span>{name}</span></div>'
+            for key, name in (
+                ('hIndex', label('h-index', 'h 指数')), ('i10Index', label('i10-index', 'i10 指数')),
+                ('indexedRecords', label('Scholar records', '收录条目')),
+            )
+        )
+        time_display = escape(stamp[:16].replace('T', ' ')) if 'T' in stamp else escape(summary.get('asOf', ''))
+        cards.append(f'''<section class="scholar-card" aria-labelledby="sch-title"{scholar_attrs}>
+<div class="scholar-top"><span id="sch-title">{title}</span><time datetime="{escape(stamp)}">{time_display}</time></div>
+<div class="scholar-total"><strong{" data-scholar-value=\"citations\"" if scholar else ""}>{summary['citations']:,}</strong><span>{label('TOTAL CITATIONS','总被引次数')}</span></div>
 <div class="scholar-metrics">{metrics}</div>
 <div class="scholar-chart"><p>{label('Citations by year', '年度引用')}</p><div class="chart-bars">{graphic}</div></div></section>''')
     if visitor or example:
@@ -206,6 +255,8 @@ def publication(paper, zh, on_home):
     url = paper.get('url')
     year = paper['date'][:4]
     selection = '' if not on_home or not selected else (' data-representative' if paper['id'] in selected else ' hidden')
+    themes = ' '.join(paper.get('themes', []))
+    theme_attr = f' data-themes="{escape(themes)}"' if themes else ''
     authors = ', '.join(annotation(name, paper, zh) for name in paper['authors'])
     fig = ''
     if figure := paper.get('figure'):
@@ -217,10 +268,12 @@ def publication(paper, zh, on_home):
 </div><figcaption>{link(figure['source'], text(figure['caption'], zh))}</figcaption></figure>'''
     resources = ([link(url, '论文' if zh else 'Paper', 'pub-link')] if url else [])
     resources += [link(item['url'], text(item['label'], zh), 'pub-link') for item in paper.get('links', [])]
+    cite_btn = f'<button type="button" class="pub-link pub-cite" data-cite="{escape(paper["id"])}" hidden>BibTeX</button>'
+    resources.append(cite_btn)
     preprint = f'<span class="status">{"预印本" if zh else "Preprint"}</span>' if paper.get('preprint') else ''
     role = paper.get('role')
     credit = f'<span class="contrib first">{escape(text(role, zh))}</span>' if role else ''
-    return f'''<article id="{escape(paper['id'])}" class="pub-row{' with-figure' if fig else ''}" data-year="{year}" data-original-title="{escape(text(paper['title'], False))}"{selection}>
+    return f'''<article id="{escape(paper['id'])}" class="pub-row{' with-figure' if fig else ''}" data-year="{year}"{theme_attr} data-original-title="{escape(text(paper['title'], False))}"{selection}>
 {fig}<div class="pub-text">
 <p class="pub-keywords">{escape(' · '.join(text(paper.get('keywords', []), zh)))}</p>
 <h3>{link(url, title) if url else escape(title)}</h3><p class="pub-authors">{authors}{credit}</p>
@@ -266,9 +319,11 @@ def experience_items(zh):
     for item in experience:
         logo = item.get('logo')
         mark = f'<span class="experience-mark"><img src="{escape(logo)}" alt="" width="44" height="44" loading="lazy"></span>' if logo else ''
-        rows.append(f'<li{" class=experience-with-logo" if mark else ""}>{mark}<div><h3>{escape(text(item["organization"], zh))}</h3>'
+        lab = f'<p class="experience-lab">{escape(text(item["lab"], zh))}</p>' if item.get('lab') else ''
+        focus = f'<p class="experience-focus">{escape(text(item["focus"], zh))}</p>' if item.get('focus') else ''
+        rows.append(f'<li{" class=experience-with-logo" if mark else ""}>{mark}<div class="experience-content"><h3>{escape(text(item["organization"], zh))}</h3>{lab}'
                     f'<p class="experience-detail"><span>{escape(text(item["role"], zh))}</span>'
-                    f'<span class="experience-date">{escape(text(item["period"], zh))}</span></p></div></li>')
+                    f'<span class="experience-date">{escape(text(item["period"], zh))}</span></p>{focus}</div></li>')
     return ''.join(rows)
 
 
@@ -291,6 +346,15 @@ def home(language):
         controls = f'''<div class="publication-view" data-publication-view role="group" aria-label="{label('Publication view','论文展示方式')}" hidden>
 <button type="button" data-publication-mode="selected" aria-pressed="true">{label('Selected', '代表作')} <span class="view-count">{len(selected)}</span></button>
 <button type="button" data-publication-mode="all" aria-pressed="false">{label('All', '全部论文')} <span class="view-count">{len(papers)}</span></button></div>'''
+    themes = profile.get('publicationThemes', [])
+    theme_bar = ''
+    if themes and any(paper.get('themes') for paper in papers):
+        theme_buttons = [f'<button type="button" data-theme-mode="all" aria-pressed="true">{escape(label("All themes", "全部主题"))}</button>']
+        theme_buttons.extend(
+            f'<button type="button" data-theme-mode="{escape(item["id"])}" aria-pressed="false">{escape(text(item["label"], zh))}</button>'
+            for item in themes
+        )
+        theme_bar = f'<div class="publication-themes" data-publication-themes role="group" aria-label="{label("Research theme filter", "研究主题筛选")}" hidden>{"".join(theme_buttons)}</div>'
     example_note = f'<p class="section-note">{label("Example content for the academic homepage template.", "这是学术主页模板的示例内容。")}</p>' if example else ''
     return header(language, 'home') + f'''<main id="main">{intro(zh, cv)}
 <section class="container section bio-section"><h2 id="Biography">{label('Biography','个人简介')}</h2>{example_note}
@@ -298,7 +362,7 @@ def home(language):
 {news_section(zh)}{history}
 <section class="container section publications"><div class="section-title"><h2 id="Publications">{label('Publications','学术论文')}</h2>
 <div class="publication-controls">{controls}{link(index + '#filters', label('Search publications','检索论文'), 'publication-search')}</div></div>
-{publication_list(zh, on_home=bool(controls))}</section>{activities}</main>''' + footer(zh)
+{theme_bar}{publication_list(zh, on_home=bool(controls))}</section>{activities}</main>''' + footer(zh)
 
 
 def index(language):
@@ -314,22 +378,116 @@ def index(language):
 </main>''' + footer(zh)
 
 
+def cv_download_ui(zh):
+    label = lambda en, cn: cn if zh else en
+    dl_svg = '<svg class="dl-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
+    dl_groups = profile.get('cvDownloads', [])
+    if dl_groups:
+        masthead_parts, sidebar_parts = [], []
+        for group in dl_groups:
+            buttons = []
+            order = ('zh', 'en') if zh else ('en', 'zh')
+            for i, key in enumerate(order):
+                item = group.get(key)
+                if not item or not item.get('url'):
+                    continue
+                cls = 'cv-dl-btn primary' if i == 0 else 'cv-dl-btn'
+                default_lbl = '中文 PDF' if key == 'zh' else 'English PDF'
+                lbl = text(item.get('label', default_lbl), zh)
+                dl_attr = f' download="{escape(item["filename"])}"' if item.get('filename') else ' download'
+                buttons.append(f'<a class="{cls}" href="{escape(item["url"])}"{dl_attr}>{dl_svg}<span>{escape(lbl)}</span></a>')
+            if not buttons:
+                continue
+            btns_html = ''.join(buttons)
+            group_lbl = escape(text(group.get('label', ''), zh))
+            side_lbl = escape(text(group.get('sidebarLabel', group.get('label', '')), zh))
+            masthead_parts.append(f'<div class="cv-dl-group"><span class="cv-dl-label">{group_lbl}</span><div class="cv-dl-actions">{btns_html}</div></div>')
+            sidebar_parts.append(f'<div class="cv-sidebar-group"><span>{side_lbl}</span><div>{btns_html}</div></div>')
+        if masthead_parts:
+            top = f'<div class="cv-downloads" aria-label="{label("Download PDF versions", "下载 PDF 简历")}">{"".join(masthead_parts)}</div>'
+            side = f'<div class="cv-sidebar-downloads" aria-label="{label("Quick PDF download", "PDF 快速下载")}"><p class="cv-sidebar-title">{label("Download PDF", "下载 PDF 版本")}</p>{"".join(sidebar_parts)}</div>'
+            return top, side
+    if legacy := profile.get('cvPdf'):
+        href = escape(text(legacy, zh))
+        btn = f'<a class="cv-dl-btn primary" href="{href}" download>{dl_svg}<span>{label("Download PDF", "下载 PDF")}</span></a>'
+        top = f'<div class="cv-downloads" aria-label="{label("Download PDF versions", "下载 PDF 简历")}"><div class="cv-dl-group"><span class="cv-dl-label">{label("Curriculum Vitae", "学术简历")}</span><div class="cv-dl-actions">{btn}</div></div></div>'
+        side = f'<div class="cv-sidebar-downloads" aria-label="{label("Quick PDF download", "PDF 快速下载")}"><p class="cv-sidebar-title">{label("Download PDF", "下载 PDF 版本")}</p><div class="cv-sidebar-group"><div>{btn}</div></div></div>'
+        return top, side
+    return '', ''
+
+
+def cv_metrics_strip(zh):
+    label = lambda en, cn: cn if zh else en
+    summary = scholar
+    if not summary and example:
+        summary = {'citations': 278, 'hIndex': 8, 'i10Index': 7, 'indexedRecords': 12,
+                   'yearly': [[2021, 7], [2022, 17], [2023, 34], [2024, 56], [2025, 71], [2026, 93]]}
+    items = []
+    if summary:
+        items.append((label('Scholar Citations', 'Scholar 总引'), f'{summary["citations"]:,}', 'citations' if scholar else ''))
+        items.append((label('h-index', 'h 指数'), f'{summary["hIndex"]}', 'hIndex' if scholar else ''))
+    peer_reviewed = sum(1 for paper in papers if not paper.get('preprint'))
+    items.append((label('Peer-Reviewed Papers', '同行评审论文'), f'{peer_reviewed}', ''))
+    if extra := profile.get('cvExtraMetric'):
+        items.append((escape(text(extra['label'], zh)), escape(str(text(extra['value'], zh))), ''))
+    elif selected:
+        items.append((label('Selected Works', '代表作'), f'{len(selected)}', ''))
+    elif summary:
+        items.append((label('Scholar Records', '收录条目'), f'{summary["indexedRecords"]}', 'indexedRecords' if scholar else ''))
+    attrs = ''
+    if scholar:
+        collected = scholar.get('collectedAt') or scholar.get('asOf', '')
+        attrs = f' data-scholar-profile="{escape(scholar["profileId"])}" data-scholar-collected-at="{escape(collected)}"'
+    cols_style = f' style="--cv-metric-cols:{len(items)}"' if len(items) != 4 else ''
+    cells = ''.join(
+        f'<div><dt>{title}</dt><dd><strong{" data-scholar-value=" + repr(key) if key else ""}>{val}</strong></dd></div>'
+        for title, val, key in items
+    )
+    return f'<dl class="cv-metrics"{attrs}{cols_style}>{cells}</dl>'
+
+
 def curriculum_vitae(language):
     zh = language != 'en'
     label = lambda en, cn: cn if zh else en
     _, _, index_path, _ = LANGUAGES[language]
     history = experience_items(zh)
-    works = ''.join(f'<li>{link(index_path + "#" + paper["id"], text(paper["title"], zh))} <small>{escape(text(paper["venue"], zh))} {paper["date"][:4]}</small></li>' for paper in papers if not selected or paper['id'] in selected)
+    works = ''.join(
+        f'<li><time>{paper["date"][:4]}</time><div>{link(index_path + "#" + paper["id"], text(paper["title"], zh))}'
+        f'<small>{escape(text(paper["venue"], zh))}</small></div></li>'
+        for paper in papers if not selected or paper['id'] in selected
+    )
     activities = service_items(zh)
-    pdf = link(profile['cvPdf'], label('Download PDF','下载 PDF')) if profile.get('cvPdf') else ''
-    return header(language, 'cv') + f'''<main id="main" class="academic-cv"><section class="cv-masthead"><div class="container cv-identity">
-<div><h1>{escape(text(profile['name'], zh))}</h1><p class="cv-affiliation">{escape(text(profile.get('affiliation', ''), zh))}</p></div>
-<div class="cv-links">{pdf}<button type="button" class="cv-print" data-print-cv hidden>{label('Print CV','打印简历')}</button></div></div></section>
-<div class="container"><section class="cv-section"><h2>{label('Research','研究方向')}</h2><p>{escape(text(profile.get('bio', ''), zh))}</p></section>
-{f'<section class="cv-section"><h2>{label("Experience", "经历")}</h2><ul class="experience-list">{history}</ul></section>' if history else ''}
-<section class="cv-section"><h2>{label('Selected publications','代表作')}</h2><ul class="cv-list">{works}</ul>{link(index_path, label('Full publication index','完整论文目录'))}</section>
-{f'<section class="cv-section"><h2>{label("Academic Service", "学术服务")}</h2>{activities}</section>' if activities else ''}
-</div></main>''' + footer(zh)
+    downloads_bar, sidebar_downloads = cv_download_ui(zh)
+    metrics_strip = cv_metrics_strip(zh)
+    email = profile.get('email')
+    role = escape(text(profile.get('role', ''), zh))
+    affil = escape(text(profile.get('affiliation', ''), zh))
+    position_line = f'{role} · {affil}' if role and affil else (role or affil)
+    nav_items = [('research', label('Research', '研究方向'))]
+    if history:
+        nav_items.append(('experience', label('Experience', '经历')))
+    nav_items.append(('publications', label('Selected publications', '代表作')))
+    if activities:
+        nav_items.append(('service', label('Academic Service', '学术服务')))
+    local_nav = ''.join(link('#' + key, title) for key, title in nav_items)
+    email_links = (
+        f'{link("mailto:" + email, label("Email", "邮箱"), "cv-index-link")}'
+        f'{link("mailto:" + email, email, "cv-print-link")}'
+        if email else ''
+    )
+    return header(language, 'cv') + f'''<main id="main" class="academic-cv"><section class="cv-masthead" aria-labelledby="cv-name"><div class="container">
+<div class="cv-identity">
+<div><p class="cv-kicker">{label('Academic CV', '学术简历')}</p><h1 id="cv-name">{escape(text(profile['name'], zh))}</h1><p class="cv-affiliation">{position_line}</p></div>
+<div class="cv-links">{email_links}<button type="button" class="cv-print" data-print-cv hidden>{label('Print Page', '打印本页')}</button></div>
+</div>{metrics_strip}{downloads_bar}</div></section>
+<div class="container cv-layout">
+<aside class="cv-sidebar"><nav class="cv-nav" aria-label="{label('CV sections', '简历目录')}">{local_nav}</nav>{sidebar_downloads}</aside>
+<div class="cv-content">
+<section class="cv-section" aria-labelledby="research"><h2 id="research">{label('Research','研究方向')}</h2><p>{escape(text(profile.get('bio', ''), zh))}</p></section>
+{f'<section class="cv-section" aria-labelledby="experience"><h2 id="experience">{label("Experience", "经历")}</h2><ul class="experience-list">{history}</ul></section>' if history else ''}
+<section class="cv-section" aria-labelledby="publications"><div class="section-title"><h2 id="publications">{label('Selected publications','代表作')}</h2>{link(index_path, label('Full publication index','完整论文目录'))}</div><ul class="cv-list">{works}</ul></section>
+{f'<section class="cv-section" aria-labelledby="service"><h2 id="service">{label("Academic Service", "学术服务")}</h2>{activities}</section>' if activities else ''}
+</div></div></main>''' + footer(zh)
 
 
 if __name__ == '__main__':
@@ -337,6 +495,8 @@ if __name__ == '__main__':
         for filename, render in zip(files, (home, index, curriculum_vitae), strict=True):
             html = render(language)
             (SITE / filename).write_text((localize(html) if language == 'zh-Hant' else html) + '\n', encoding='utf-8')
+    bibtex_map = {paper['id']: bibtex_entry(paper) for paper in papers}
+    (SITE / 'assets/bibtex.json').write_text(json.dumps(bibtex_map, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     for filename, data in (('scholar.json', scholar), ('visitor-stats.json', visitor_totals if visitor else None)):
         destination = SITE / filename
         if data is None:

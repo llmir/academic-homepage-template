@@ -7,8 +7,10 @@
     "cofirst": ["Your Name", "Collaborator"],
     "corresponding": ["Your Name"],
     "venue": {"en": "Example Journal", "zh": "示例期刊"},
+    "entryType": "article",
     "description": {"en": "A sample publication entry showing how to summarize the observation problem, training signal, and evaluation across sensors.", "zh": "示例论文，展示如何概括观测难题、训练信号与跨传感器评估。"},
     "keywords": {"en": ["Remote Sensing", "Incomplete Supervision"], "zh": ["遥感", "不完整监督"]},
+    "themes": ["data-efficient", "scientific-ml"],
     "selected": true,
     "figure": {
       "path": "assets/demo-earth.jpg",
@@ -24,7 +26,21 @@
     "venue": {"en": "Example Preprint", "zh": "示例预印本"},
     "description": {"en": "An example preprint entry. Use a common publication list to present preprints alongside journal and conference papers.", "zh": "示例预印本，在同一个论文目录中与期刊和会议论文按时间排列。"},
     "keywords": {"en": ["Domain Generalization", "Evaluation"], "zh": ["域泛化", "评估"]},
+    "themes": ["generalization", "data-efficient"],
     "preprint": true,
+    "selected": true
+  },
+  {
+    "id": "physics-constraints",
+    "date": "2025-11",
+    "title": {"en": "Physics-Constrained Representation Learning Across Sensors", "zh": "物理约束下的跨传感器表征学习"},
+    "authors": ["Your Name", "Collaborator"],
+    "venue": {"en": "Example Conference", "zh": "示例会议"},
+    "entryType": "inproceedings",
+    "role": {"en": "First author", "zh": "第一作者"},
+    "description": {"en": "An example conference paper demonstrating how physical constraints improve out-of-distribution generalization under sensor shift.", "zh": "示例会议论文，展示物理约束如何在传感器偏移条件下提升分布外泛化能力。"},
+    "keywords": {"en": ["Scientific ML", "Sensor Shift"], "zh": ["科学机器学习", "传感器偏移"]},
+    "themes": ["scientific-ml", "generalization"],
     "selected": true
   },
   {
@@ -33,7 +49,9 @@
     "title": {"en": "Representation Learning with Sparse Annotations", "zh": "稀疏标注下的表征学习"},
     "authors": ["Your Name", "Collaborator"],
     "venue": {"en": "Example Conference", "zh": "示例会议"},
+    "entryType": "inproceedings",
     "description": {"en": "An older example entry to demonstrate the complete publication index and its year filter.", "zh": "较早的示例论文，用来展示完整目录和年份筛选。"},
-    "keywords": {"en": ["Representation Learning", "Sparse Labels"], "zh": ["表征学习", "稀疏标注"]}
+    "keywords": {"en": ["Representation Learning", "Sparse Labels"], "zh": ["表征学习", "稀疏标注"]},
+    "themes": ["data-efficient", "generalization"]
   }
 ]

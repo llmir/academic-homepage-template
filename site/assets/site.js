@@ -1,15 +1,21 @@
 (() => {
   const publicationView = document.querySelector('[data-publication-view]');
-  if (publicationView) {
-    const buttons = [...publicationView.querySelectorAll('[data-publication-mode]')];
+  const themeBar = document.querySelector('[data-publication-themes]');
+  if (publicationView || themeBar) {
+    const buttons = publicationView ? [...publicationView.querySelectorAll('[data-publication-mode]')] : [];
+    const themeButtons = themeBar ? [...themeBar.querySelectorAll('[data-theme-mode]')] : [];
     const groups = [...document.querySelectorAll('.publications .pub-group')];
-    let showAll = new URLSearchParams(location.search).get('pubs') === 'all';
+    let showAll = !publicationView || new URLSearchParams(location.search).get('pubs') === 'all';
+    let activeTheme = 'all';
 
     function updatePublications() {
       for (const group of groups) {
         let visible = false;
         for (const row of group.querySelectorAll('.pub-row')) {
-          row.hidden = !showAll && !row.hasAttribute('data-representative');
+          const modeMatch = showAll || row.hasAttribute('data-representative');
+          const themes = (row.dataset.themes || '').split(/\s+/).filter(Boolean);
+          const themeMatch = activeTheme === 'all' || themes.includes(activeTheme);
+          row.hidden = !(modeMatch && themeMatch);
           visible ||= !row.hidden;
         }
         group.hidden = !visible;
@@ -17,7 +23,10 @@
       for (const button of buttons) {
         button.setAttribute('aria-pressed', String((button.dataset.publicationMode === 'all') === showAll));
       }
-      if (location.protocol === 'file:') return;
+      for (const button of themeButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.themeMode === activeTheme));
+      }
+      if (!publicationView || location.protocol === 'file:') return;
       const url = new URL(location.href);
       if (showAll) url.searchParams.set('pubs', 'all');
       else {
@@ -29,10 +38,17 @@
 
     function revealLinkedPublication() {
       const paper = document.getElementById(location.hash.slice(1));
-      const reveal = paper?.matches('.publications .pub-row:not([data-representative])') && !showAll;
-      if (reveal) showAll = true;
-      updatePublications();
-      if (reveal) paper.scrollIntoView({ behavior: 'instant' });
+      if (paper?.matches('.publications .pub-row')) {
+        const themes = (paper.dataset.themes || '').split(/\s+/).filter(Boolean);
+        const reveal = (!paper.hasAttribute('data-representative') && !showAll)
+          || (activeTheme !== 'all' && !themes.includes(activeTheme));
+        if (!paper.hasAttribute('data-representative') && !showAll) showAll = true;
+        if (activeTheme !== 'all' && !themes.includes(activeTheme)) activeTheme = 'all';
+        updatePublications();
+        if (reveal) paper.scrollIntoView({ behavior: 'instant' });
+      } else {
+        updatePublications();
+      }
     }
 
     for (const button of buttons) {
@@ -41,7 +57,14 @@
         updatePublications();
       });
     }
-    publicationView.hidden = false;
+    for (const button of themeButtons) {
+      button.addEventListener('click', () => {
+        activeTheme = button.dataset.themeMode;
+        updatePublications();
+      });
+    }
+    if (publicationView) publicationView.hidden = false;
+    if (themeBar) themeBar.hidden = false;
     window.addEventListener('hashchange', revealLinkedPublication);
     revealLinkedPublication();
   }
@@ -142,33 +165,158 @@
     map.addEventListener('error', showBasemap, {once: true});
     if (map.complete && !map.naturalWidth) showBasemap();
   }
+  function refreshPublishedStats(path, update) {
+    const refresh = async () => {
+      if (document.hidden) return;
+      try {
+        const minute = Math.floor(Date.now() / 60000);
+        const response = await fetch(`${path}?minute=${minute}`, {cache: 'no-store'});
+        if (response.ok) update(await response.json());
+      } catch {
+        // Keep displaying the latest available snapshot.
+      }
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.setInterval(refresh, 5 * 60 * 1000);
+  }
   const visitorStats = document.querySelector('[data-visitor-stats]');
   if (visitorStats) {
     const fields = [...visitorStats.querySelectorAll('[data-visitor-value]')];
     const format = new Intl.NumberFormat(document.documentElement.lang);
     let latest = Date.parse(visitorStats.dataset.visitorAsOf) || 0;
-    const refreshVisitorStats = async () => {
-      if (document.hidden) return;
-      try {
-        const minute = Math.floor(Date.now() / 60000);
-        const response = await fetch(`visitor-stats.json?minute=${minute}`, {cache: 'no-store'});
-        if (!response.ok) return;
-        const snapshot = await response.json();
-        const collected = Date.parse(snapshot.asOf);
-        if (snapshot.statsId !== visitorStats.dataset.visitorStats || !Number.isFinite(collected) || collected <= latest) return;
-        const values = fields.map(field => snapshot[field.dataset.visitorValue]);
-        if (values.some(value => !Number.isSafeInteger(value) || value < 0)) return;
-        fields.forEach((field, index) => { field.textContent = format.format(values[index]); });
-        visitorStats.title = `${visitorStats.dataset.visitorUpdatedLabel} · ${snapshot.asOf}`;
-        visitorStats.dataset.visitorAsOf = snapshot.asOf;
-        latest = collected;
-      } catch {
-        // The HTML already contains the last published counts.
+    refreshPublishedStats('visitor-stats.json', snapshot => {
+      const collected = Date.parse(snapshot.asOf);
+      if (snapshot.statsId !== visitorStats.dataset.visitorStats || !Number.isFinite(collected) || collected <= latest) return;
+      const values = fields.map(field => snapshot[field.dataset.visitorValue]);
+      if (values.some(value => !Number.isSafeInteger(value) || value < 0)) return;
+      fields.forEach((field, index) => { field.textContent = format.format(values[index]); });
+      visitorStats.title = `${visitorStats.dataset.visitorUpdatedLabel} · ${snapshot.asOf}`;
+      visitorStats.dataset.visitorAsOf = snapshot.asOf;
+      latest = collected;
+    });
+  }
+  const scholarCard = document.querySelector('[data-scholar-profile]');
+  if (scholarCard) {
+    const stampEl = scholarCard.querySelector('.scholar-top time');
+    const fields = [...scholarCard.querySelectorAll('[data-scholar-value]')];
+    const chart = scholarCard.querySelector('.chart-bars');
+    const format = new Intl.NumberFormat(document.documentElement.lang);
+    const stamp = scholarCard.dataset.scholarCollectedAt ?? stampEl?.dateTime ?? '';
+    const initial = stamp.length === 10 ? `${stamp}T00:00:00Z` : stamp;
+    let latest = Date.parse(initial) || 0;
+    refreshPublishedStats('scholar.json', snapshot => {
+      const collected = Date.parse(snapshot.collectedAt || `${snapshot.asOf}T00:00:00Z`);
+      if (snapshot.profileId !== scholarCard.dataset.scholarProfile || !Number.isFinite(collected) || collected <= latest) return;
+      const values = fields.map(field => snapshot[field.dataset.scholarValue]);
+      const entries = snapshot.yearly;
+      if (values.some(value => !Number.isSafeInteger(value) || value < 0) || !Array.isArray(entries) || !entries.length) return;
+      if (entries.some(([year, count]) => !Number.isSafeInteger(year) || !Number.isSafeInteger(count) || count < 0)) return;
+      fields.forEach((field, index) => { field.textContent = format.format(values[index]); });
+      if (chart) {
+        const recent = entries.slice(-6);
+        const bound = Math.max(1, ...recent.map(([, count]) => count));
+        chart.replaceChildren(...recent.map(([year, count]) => {
+          const bar = document.createElement('div');
+          const countLabel = document.createElement('span');
+          const yearLabel = document.createElement('span');
+          const well = document.createElement('div');
+          const fill = document.createElement('i');
+          countLabel.textContent = count;
+          yearLabel.textContent = year;
+          well.className = 'chart-well';
+          fill.style.height = `${(100 * count / bound).toFixed(1)}%`;
+          well.append(fill);
+          bar.append(countLabel, well, yearLabel);
+          return bar;
+        }));
       }
+      if (stampEl && snapshot.collectedAt) {
+        stampEl.dateTime = snapshot.collectedAt;
+        stampEl.textContent = snapshot.collectedAt.slice(0, 16).replace('T', ' ');
+      }
+      scholarCard.dataset.scholarCollectedAt = snapshot.collectedAt || snapshot.asOf;
+      latest = collected;
+    });
+  }
+  const bibtexDialog = document.querySelector('#bibtex-dialog');
+  const citeButtons = [...document.querySelectorAll('[data-cite]')];
+  if (bibtexDialog?.showModal && citeButtons.length) {
+    const codeBox = bibtexDialog.querySelector('[data-bibtex-code]');
+    const copyBtn = bibtexDialog.querySelector('[data-bibtex-copy]');
+    const downloadBtn = bibtexDialog.querySelector('[data-bibtex-download]');
+    const defaultCopyLabel = copyBtn.textContent;
+    let cache = null;
+    let activeId = '';
+    let opener = null;
+    const loadBibtex = async () => {
+      if (cache) return cache;
+      const res = await fetch('assets/bibtex.json', { cache: 'no-store' });
+      if (res.ok) cache = await res.json();
+      return cache || {};
     };
-    refreshVisitorStats();
-    document.addEventListener('visibilitychange', refreshVisitorStats);
-    window.setInterval(refreshVisitorStats, 5 * 60 * 1000);
+    for (const btn of citeButtons) {
+      btn.hidden = false;
+      btn.addEventListener('click', async () => {
+        opener = btn;
+        activeId = btn.dataset.cite;
+        copyBtn.textContent = defaultCopyLabel;
+        const data = await loadBibtex();
+        codeBox.textContent = data[activeId] || '';
+        bibtexDialog.showModal();
+      });
+    }
+    copyBtn.addEventListener('click', async () => {
+      const text = codeBox.textContent;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(codeBox);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
+      }
+      copyBtn.textContent = copyBtn.dataset.copiedLabel || 'Copied';
+      window.setTimeout(() => { copyBtn.textContent = defaultCopyLabel; }, 1800);
+    });
+    downloadBtn.addEventListener('click', () => {
+      const text = codeBox.textContent;
+      if (!text) return;
+      const blob = new Blob([text + '\n'], { type: 'application/x-bibtex;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${activeId || 'citation'}.bib`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+    bibtexDialog.querySelector('[data-close]').addEventListener('click', () => bibtexDialog.close());
+    bibtexDialog.addEventListener('click', e => {
+      if (e.target !== bibtexDialog) return;
+      const b = bibtexDialog.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) bibtexDialog.close();
+    });
+    bibtexDialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
+  }
+  const cvNavLinks = [...document.querySelectorAll('.cv-nav a[href^="#"]')];
+  if (cvNavLinks.length && 'IntersectionObserver' in window) {
+    const byId = new Map(cvNavLinks.map(link => [link.getAttribute('href').slice(1), link]));
+    const setCurrent = id => {
+      for (const link of cvNavLinks) link.classList.toggle('is-active', link.getAttribute('href') === `#${id}`);
+    };
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible.length) setCurrent(visible[0].target.getAttribute('aria-labelledby'));
+    }, { rootMargin: '-88px 0px -60% 0px', threshold: 0 });
+    for (const id of byId.keys()) {
+      const sec = document.querySelector(`section[aria-labelledby="${id}"]`);
+      if (sec) observer.observe(sec);
+    }
+    setCurrent(cvNavLinks[0].getAttribute('href').slice(1));
   }
   const printCv = document.querySelector('[data-print-cv]');
   if (printCv) {

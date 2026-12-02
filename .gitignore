@@ -1,5 +1,6 @@
 __pycache__/
 site/*.html
+site/assets/bibtex.json
 site/scholar.json
 site/visitor-stats.json
 content/visitor-stats.json

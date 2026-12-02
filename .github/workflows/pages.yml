@@ -38,7 +38,7 @@ jobs:
           python scripts/refresh_scholar_stats.py
           python scripts/refresh_visitor_stats.py content/visitor-stats.json || echo 'Using the available visitor snapshot'
           python scripts/build.py
-          python scripts/check.py
+          python scripts/check.py --production
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

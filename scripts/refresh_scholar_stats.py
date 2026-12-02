@@ -1,7 +1,7 @@
 """Refresh the homepage's Google Scholar snapshot once per day."""
 
 import argparse
-from datetime import date, datetime
+from datetime import date, datetime, time
 import json
 import os
 from pathlib import Path
@@ -24,10 +24,15 @@ def fetch_json(url):
         return json.load(response)
 
 
-def validate(snapshot, profile_id, today):
+def validate(snapshot, profile_id, now):
     acquired = date.fromisoformat(snapshot["asOf"])
-    if snapshot["profileId"] != profile_id or acquired > today:
+    if snapshot["profileId"] != profile_id or acquired > now.date():
         raise ValueError("Invalid profile or snapshot date")
+    collected = datetime.combine(acquired, time.min, now.tzinfo)
+    if stamp := snapshot.get("collectedAt"):
+        collected = datetime.fromisoformat(stamp)
+        if collected.tzinfo is None or collected.astimezone(now.tzinfo).date() != acquired or collected > now:
+            raise ValueError("Invalid Scholar collection time")
     counts = [snapshot[field] for field in (*METRICS, "indexedRecords")]
     if any(type(count) is not int or count < 0 for count in counts):
         raise ValueError("Invalid Scholar count")
@@ -37,12 +42,12 @@ def validate(snapshot, profile_id, today):
     years = [year for year, _ in yearly]
     if not yearly or years != sorted(set(years)):
         raise ValueError("Invalid Scholar citation years")
-    if any(type(year) is not int or not 1900 <= year <= today.year
+    if any(type(year) is not int or not 1900 <= year <= now.year
            or type(count) is not int or count < 0 for year, count in yearly):
         raise ValueError("Invalid yearly citation count")
     if snapshot["partialYear"] != acquired.year:
         raise ValueError("Invalid current year")
-    return acquired
+    return collected
 
 
 def author_page(profile_id, api_key, start):
@@ -138,26 +143,28 @@ def collect_public_profile(profile_id, today):
     }
 
 
-def refresh(snapshot_file, published_url, api_key, today, profile_id, public_profile=False):
+def refresh(snapshot_file, published_url, api_key, now, profile_id, public_profile=False):
     checked_in = json.loads(snapshot_file.read_text(encoding="utf-8"))
-    best, best_date = None, date.min
+    best, best_at = None, datetime.min.replace(tzinfo=now.tzinfo)
     if checked_in and checked_in.get("profileId") == profile_id:
-        best, best_date = checked_in, validate(checked_in, profile_id, today)
+        best, best_at = checked_in, validate(checked_in, profile_id, now)
     try:
-        published = fetch_json(published_url)
-        published_date = validate(published, profile_id, today)
+        published = fetch_json(f"{published_url}?checked={int(now.timestamp())}")
+        published_at = validate(published, profile_id, now)
         published_source = published.get("source")
         preferred_source = published_source == "serpapi"
-        same_day_refresh = best and published_date == best_date and published_source and (preferred_source or not best.get("source"))
-        if published_date > best_date or same_day_refresh:
-            best, best_date = published, published_date
+        same_day_refresh = best and published_at.date() == best_at.date() and published_source and (preferred_source or not best.get("source"))
+        if published_at > best_at or same_day_refresh:
+            best, best_at = published, published_at
     except (OSError, KeyError, TypeError, ValueError) as error:
         print(f"Published Scholar snapshot unavailable ({type(error).__name__})")
 
-    if public_profile or (api_key and (best is None or best_date < today or best.get("source") != "serpapi")):
+    today = now.date()
+    if public_profile or (api_key and (best is None or best_at.date() < today or best.get("source") != "serpapi")):
         try:
             updated = collect_public_profile(profile_id, today) if public_profile else collect(profile_id, api_key, today)
-            validate(updated, profile_id, today)
+            updated["collectedAt"] = now.isoformat(timespec="seconds")
+            validate(updated, profile_id, now)
             best = updated
             print(f"Refreshed Scholar from {best['source']}")
         except HTTPError as error:
@@ -168,7 +175,7 @@ def refresh(snapshot_file, published_url, api_key, today, profile_id, public_pro
     if best and best != checked_in:
         snapshot_file.write_text(json.dumps(best, indent=2) + "\n", encoding="utf-8")
     if best:
-        print(f"Using Scholar snapshot from {best['asOf']}")
+        print(f"Using Scholar snapshot from {best.get('collectedAt') or best['asOf']}")
 
 
 if __name__ == "__main__":
@@ -179,6 +186,6 @@ if __name__ == "__main__":
     profile = json.loads((ROOT / "content/profile.json").read_text(encoding="utf-8"))
     if profile_id := profile.get("scholarId"):
         site = (os.environ.get("SITE_URL") or profile.get("site", "")).rstrip("/") + "/"
-        today = datetime.now(ZoneInfo(profile.get("timeZone", "UTC"))).date()
+        now = datetime.now(ZoneInfo(profile.get("timeZone", "UTC")))
         refresh(ROOT / "content/scholar.json", urljoin(site, "scholar.json"),
-                os.environ.get("SERPAPI_KEY"), today, profile_id, args.public_profile)
+                os.environ.get("SERPAPI_KEY"), now, profile_id, args.public_profile)

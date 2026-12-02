@@ -45,12 +45,55 @@
     {
       "organization": {"en": "Your Institution", "zh": "你的研究机构"},
       "role": {"en": "Researcher", "zh": "研究人员"},
-      "period": {"en": "2025 – Present", "zh": "2025 年至今"}
+      "period": {"en": "2025 – Present", "zh": "2025 年至今"},
+      "focus": {
+        "en": "Data-efficient machine learning, scientific modeling, and multi-instrument evaluation.",
+        "zh": "研究数据高效机器学习、科学建模与跨仪器评估方法。"
+      }
     },
     {
       "organization": {"en": "Your University", "zh": "你的大学"},
       "role": {"en": "Doctoral Researcher", "zh": "博士研究人员"},
-      "period": "2021 – 2025"
+      "period": "2021 – 2025",
+      "focus": {
+        "en": "Representation learning under sparse labels and domain shifts.",
+        "zh": "研究稀疏标注与域偏移条件下的表征学习方法。"
+      }
+    }
+  ],
+  "publicationThemes": [
+    {"id": "data-efficient", "label": {"en": "Data-Efficient", "zh": "数据高效"}},
+    {"id": "generalization", "label": {"en": "Domain Generalization", "zh": "跨域泛化"}},
+    {"id": "scientific-ml", "label": {"en": "Scientific ML", "zh": "科学机器学习"}}
+  ],
+  "cvDownloads": [
+    {
+      "label": {"en": "2-Page Resume", "zh": "两页精炼简历"},
+      "sidebarLabel": {"en": "2-Page Resume", "zh": "两页简历"},
+      "en": {
+        "url": "assets/cv/example-resume-en.pdf",
+        "filename": "Example_Resume_EN.pdf",
+        "label": {"en": "English PDF", "zh": "英文 PDF"}
+      },
+      "zh": {
+        "url": "assets/cv/example-resume-zh.pdf",
+        "filename": "Example_Resume_ZH.pdf",
+        "label": {"en": "中文 PDF", "zh": "中文 PDF"}
+      }
+    },
+    {
+      "label": {"en": "Full Academic CV", "zh": "完整学术 CV"},
+      "sidebarLabel": {"en": "Full CV", "zh": "完整学术 CV"},
+      "en": {
+        "url": "assets/cv/example-academic-cv-en.pdf",
+        "filename": "Example_Academic_CV_EN.pdf",
+        "label": {"en": "English PDF", "zh": "英文 PDF"}
+      },
+      "zh": {
+        "url": "assets/cv/example-academic-cv-zh.pdf",
+        "filename": "Example_Academic_CV_ZH.pdf",
+        "label": {"en": "中文 PDF", "zh": "中文 PDF"}
+      }
     }
   ],
   "service": {

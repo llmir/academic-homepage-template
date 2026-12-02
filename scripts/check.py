@@ -1,13 +1,19 @@
 """Check the release files, local links, and HTML identifiers."""
 
+from argparse import ArgumentParser
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from localize import LANGUAGES
 
 
-site = Path(__file__).resolve().parents[1] / 'site'
+root = Path(__file__).resolve().parents[1]
+site = root / 'site'
+cli = ArgumentParser()
+cli.add_argument('--production', action='store_true')
+prod = cli.parse_args().production
 
 
 class Page(HTMLParser):
@@ -29,6 +35,8 @@ for language, (_, *files) in LANGUAGES.items():
     for filename in files:
         html = (site / filename).read_text(encoding='utf-8')
         assert f'<html lang="{language}">' in html, filename
+        if prod:
+            assert 'name="robots" content="noindex' not in html, filename
         pages[filename] = Page()
         pages[filename].feed(html)
         if 'data-visitor-stats=' in html:
@@ -46,4 +54,11 @@ for filename, page in pages.items():
         if target.fragment and destination.name in pages:
             assert unquote(target.fragment) in pages[destination.name].ids, (filename, url)
 
-print(f'Checked {len(pages)} pages and all local links.')
+publications = json.loads((root / 'content/publications.json').read_text(encoding='utf-8'))
+bibtex_file = site / 'assets/bibtex.json'
+assert bibtex_file.is_file(), 'Missing generated site/assets/bibtex.json'
+bibtex_map = json.loads(bibtex_file.read_text(encoding='utf-8'))
+for paper in publications:
+    assert paper['id'] in bibtex_map and bibtex_map[paper['id']].strip(), paper['id']
+
+print(f'Checked {len(pages)} pages, {len(publications)} publications, and all local links.')
